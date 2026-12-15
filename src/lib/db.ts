@@ -1,6 +1,7 @@
-// Server-only database access. Postgres when DATABASE_URL is set (the published
-// app). PGlite otherwise, so this machine can run with no setup.
+// Server-only database access. Postgres when DATABASE_URL is set.
+// PGlite otherwise, stored on disk so a production restart keeps the party.
 import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
@@ -47,12 +48,14 @@ export async function withTransaction<T>(fn: (query: Query) => Promise<T>): Prom
   });
 }
 
+function isBuild(): boolean {
+  return process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
+}
+
 async function localDb(): Promise<PGlite> {
   // A build on the host can briefly run without DATABASE_URL, and the platform builds
   // it again, so only the published server refuses.
-  const building =
-    process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
-  if (published && !building) {
+  if (published && !isBuild()) {
     throw new Error("DATABASE_URL is not set: declare the database in cursor-app.json and publish again");
   }
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
@@ -62,19 +65,40 @@ async function localDb(): Promise<PGlite> {
   return cache.dbLocal;
 }
 
+// The standalone server changes its working directory to `.next/standalone`
+// before the app loads. Keep the database and migrations at the repository
+// root so rebuilding `.next` does not wipe the party.
+function projectRoot(): string {
+  const cwd = process.cwd();
+  const standalone = `${path.sep}.next${path.sep}standalone`;
+  if (cwd.endsWith(standalone)) return path.resolve(cwd, "..", "..");
+  return cwd;
+}
+
+function localDataDir(): string | undefined {
+  // A production build runs several workers. Two of them writing one PGlite
+  // folder would corrupt it, so only the build stays in memory.
+  if (isBuild()) return undefined;
+  const configured = process.env.PGLITE_DATA_DIR?.trim();
+  const root = projectRoot();
+  if (!configured) return path.join(root, ".pglite");
+  if (path.isAbsolute(configured)) return configured;
+  // A custom directory name is not a project path. Leaving it visible to the
+  // tracer makes the standalone build copy the whole repository.
+  return path.join(/*turbopackIgnore: true*/ root, configured);
+}
+
 async function startLocal(): Promise<PGlite> {
-  // Two processes writing one PGlite folder corrupt it, and production builds run
-  // several workers, so production builds and servers get a fresh in-memory database.
-  const dir = process.env.PGLITE_DATA_DIR?.trim() || ".pglite";
-  const db = new PGlite(process.env.NODE_ENV === "production" ? undefined : dir);
+  const db = new PGlite(localDataDir());
   try {
     await db.exec("create table if not exists schema_migrations (name text primary key)");
     const done = new Set(
       (await db.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name),
     );
-    const files = (await readdir("migrations").catch(() => [])).filter((f) => f.endsWith(".sql")).sort();
+    const migrationsDir = path.join(projectRoot(), "migrations");
+    const files = (await readdir(migrationsDir).catch(() => [])).filter((f) => f.endsWith(".sql")).sort();
     for (const file of files.filter((f) => !done.has(f))) {
-      const migration = await readFile(`migrations/${file}`, "utf8");
+      const migration = await readFile(path.join(migrationsDir, file), "utf8");
       await db.transaction(async (tx) => {
         await tx.exec(migration);
         await tx.query("insert into schema_migrations (name) values ($1)", [file]);
