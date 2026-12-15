@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start",
+    "build": "next build && node scripts/migrate.mjs && node scripts/prepare-standalone.mjs",
+    "start": "HOSTNAME=0.0.0.0 node .next/standalone/server.js",
     "test": "NODE_ENV=development tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
