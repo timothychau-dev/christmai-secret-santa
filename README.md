@@ -6,7 +6,7 @@ Matching stays in the app. It compares words, a short list of themes, and Chines
 
 ## Host key
 
-The workshop at `/admin` checks the `SANTA_ADMIN_KEY` environment variable on the server. Nothing in this repo is a real key. When that variable is missing, the workshop stays shut. On Bonto, set `SANTA_ADMIN_KEY` in the app's environment settings.
+The workshop at `/admin` uses `SANTA_ADMIN_KEY` when that environment variable is set. When it is unset or empty, the password is `1234567890`.
 
 ## Data
 
@@ -18,14 +18,14 @@ Without `DATABASE_URL`, the app uses a local PGlite database in `.pglite/` (or t
 
 ```bash
 npm install
-SANTA_ADMIN_KEY=... npm run dev
+npm run dev
 ```
 
 Bonto builds this app and starts `node .next/standalone/server.js`. It injects `PORT`. The build copies `.next/static` next to that server so CSS and JavaScript load. This app has no `public/` folder. The start script sets `HOSTNAME=0.0.0.0` so the server still accepts connections when the container sets `HOSTNAME`.
 
 ```bash
 npm run build
-SANTA_ADMIN_KEY=... npm start
+npm start
 ```
 
 ## Limits

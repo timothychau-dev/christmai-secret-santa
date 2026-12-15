@@ -1,6 +1,5 @@
 import { GuestLink } from "@/components/guest-link";
 import { Flash } from "@/components/flash";
-import { adminKeyConfigured } from "@/lib/admin-auth";
 import { matchTone } from "@/lib/match";
 import { loadAdmin } from "@/lib/party";
 import { ADMIN_COOKIE, adminSessionValid } from "@/lib/session";
@@ -25,11 +24,6 @@ export default async function AdminPage({
         <h1>The workshop</h1>
         <p className="lede">Guests never need a key. This room is only for the person running the draw.</p>
         <section className="card">
-          {!adminKeyConfigured() ? (
-            <p className="alert" role="alert">
-              The host key isn&apos;t set on this server yet.
-            </p>
-          ) : null}
           <form className="stack" action="/api/admin/login" method="post">
             <Flash error={query.error} />
             <label className="field">
