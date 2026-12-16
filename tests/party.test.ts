@@ -196,24 +196,27 @@ describe("party", { concurrency: false }, () => {
     assert.equal(await session.openGuest(`${token.slice(0, dot)}.not-the-signature`), null);
   });
 
-  test("the host key uses SANTA_ADMIN_KEY, or 1234567890 when that is unset", async () => {
+  test("the host key is SANTA_ADMIN_KEY, and the workshop stays locked when it is unset", async () => {
     await reset();
     const { auth } = await context();
     const configured = process.env.SANTA_ADMIN_KEY ?? "";
+    assert.ok(configured.length > 0);
     assert.ok(auth.adminKeyConfigured());
     assert.equal(auth.adminKeyMatches("wrong-host-key"), false);
-    assert.equal(auth.adminKeyMatches("1234567890"), false);
+    assert.equal(auth.adminKeyMatches(""), false);
     assert.ok(auth.adminKeyMatches(configured));
     delete process.env.SANTA_ADMIN_KEY;
-    assert.ok(auth.adminKeyConfigured());
+    assert.equal(auth.adminKeyConfigured(), false);
     assert.equal(auth.adminKeyMatches(configured), false);
     assert.equal(auth.adminKeyMatches("wrong-host-key"), false);
-    assert.ok(auth.adminKeyMatches("1234567890"));
+    assert.equal(auth.adminKeyMatches(""), false);
     process.env.SANTA_ADMIN_KEY = "   ";
-    assert.equal(auth.adminKeyMatches("1234567890"), true);
+    assert.equal(auth.adminKeyConfigured(), false);
     assert.equal(auth.adminKeyMatches("wrong-host-key"), false);
+    assert.equal(auth.adminKeyMatches(""), false);
     process.env.SANTA_ADMIN_KEY = "replaced-host-key";
-    assert.equal(auth.adminKeyMatches("1234567890"), false);
+    assert.ok(auth.adminKeyConfigured());
+    assert.equal(auth.adminKeyMatches(configured), false);
     assert.ok(auth.adminKeyMatches("replaced-host-key"));
     process.env.SANTA_ADMIN_KEY = configured;
 
