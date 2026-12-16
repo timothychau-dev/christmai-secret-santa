@@ -3,11 +3,9 @@ import { sql } from "./db";
 
 const LOCK_AFTER = 8;
 const LOCK_MS = 15 * 60 * 1000;
-const DEFAULT_ADMIN_KEY = "1234567890";
 
 function expectedAdminKey(): string {
-  const configured = (process.env.SANTA_ADMIN_KEY ?? "").trim();
-  return configured.length > 0 ? configured : DEFAULT_ADMIN_KEY;
+  return (process.env.SANTA_ADMIN_KEY ?? "").trim();
 }
 
 export function adminKeyConfigured(): boolean {
@@ -16,6 +14,7 @@ export function adminKeyConfigured(): boolean {
 
 export function adminKeyMatches(input: string): boolean {
   const expected = expectedAdminKey();
+  if (expected.length === 0) return false;
   const given = input.trim().slice(0, 200);
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

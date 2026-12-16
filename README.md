@@ -6,7 +6,7 @@ Matching stays in the app. It compares words, a short list of themes, and Chines
 
 ## Host key
 
-The workshop at `/admin` uses `SANTA_ADMIN_KEY` when that environment variable is set. When it is unset or empty, the password is `1234567890`.
+The workshop at `/admin` opens with `SANTA_ADMIN_KEY`. When that variable is unset or empty, the workshop stays locked.
 
 ## Data
 
